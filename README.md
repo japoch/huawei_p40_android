@@ -18,6 +18,8 @@ Vier Phasen:
 
 ### Phase 1: Firmware und Hardware analysieren
 
+[Messwerte eines JNY-LX1 mit EMUI 12.0.0.295 (C432)](docs/JNY-LX1-C432-12.0.0.295.md).
+
 Untersuchen:
 - Bootloader und Fastboot
 - Partitionierung
@@ -53,7 +55,7 @@ Nach erfolgreicher Entsperrung prüfen:
 - Sensoren
 - Energieverwaltung
 
-## Vollständigen Gerätebericht
+## Gerätebericht erstellen
 
 Untersuchung über ADB durchführen.
 
@@ -76,43 +78,35 @@ Verbindung prüfen:
 adb devices
 ```
 
-Anschließend folgenden Befehl in Windows bzw. Linux ausführen. Die Ergebnisse liegen unter `./out/device_info.log`.
+Im Projektverzeichnis mit genau einem per USB angeschlossenen Android-Gerät ausführen.
+Das Skript liest ausgewählte Systemeigenschaften, die Partitionsnamen unter
+`/dev/block/by-name/` (alternativ `/dev/block/bootdevice/by-name/`), ausgewählte
+Mounts und die Dateinamen der VINTF-Verzeichnisse aus. Die Ausgabe landet
+auf dem Computer in `out/device_info.log`.
+
+Windows (PowerShell):
 
 ```powershell
-Get-Content ./src/get_device_info.txt -Raw | adb -d shell > ./out/device_info.txt
+cmd /c "adb -d shell sh < src\get_device_info.txt > out\device_info.log"
 ```
 
-```bash
-cat ./src/get_device_info.txt | adb -d shell > ./out/device_info.log
-```
-
-Falls /dev/block/by-name/ nicht existiert, probiere `adb -d shell ls -l /dev/block/bootdevice/by-name/`.
-
-Oder einfacher:
-
-```bash
-adb -d shell 'getprop; uname -a; ls -l /dev/block/by-name/; cat /proc/partitions' > ./out/device_info.txt
-```
-
-## GSI-Kompatibilität bestimmen
-### A/B-Partitionierung prüfen
+Linux:
 
 ```sh
-adb -d shell '
-echo "=== A/B ==="
-getprop ro.build.ab_update
-getprop ro.boot.slot_suffix
-getprop ro.boot.dynamic_partitions
-
-echo "=== SYSTEM ==="
-getprop ro.build.system_root_image
-getprop ro.build.version.sdk
-
-echo "=== VNDK ==="
-getprop ro.vndk.version
-getprop ro.vendor.build.version.sdk
-'
+adb -d shell sh < ./src/get_device_info.txt > ./out/device_info.log
 ```
+
+`<empty>` bedeutet, dass `getprop` keinen Wert geliefert hat. Bei einem Fehler
+steht dort `<error>`. Ein leerer Wert allein schließt A/B-Updates nicht aus.
+
+Für einen Vergleich nur die relevanten Werte aus dem Bericht übernehmen.
+Keine ungekürzten Ausgaben von `adb devices`, `getprop` oder `fastboot getvar all`
+veröffentlichen. Sie können Gerätekennungen enthalten.
+
+## GSI-Kompatibilität untersuchen
+
+Die Abschnitte `TREBLE` und `A/B AND SYSTEM` im Bericht liefern erste Hinweise.
+Sie allein belegen keine Kompatibilität mit einem bestimmten Systemabbild.
 
 ### Mount-Konfiguration untersuchen
 
@@ -134,7 +128,9 @@ Hardware-Kompatibilitätsinformationen.
 
 ```sh
 adb -d shell ls -l /vendor/etc/vintf/
-adb -d pull /vendor/etc/vintf/ ./huawei-vintf/
+adb -d pull /vendor/etc/vintf/ ./out/vendor-vintf/
+adb -d shell ls -l /odm/etc/vintf/
+adb -d pull /odm/etc/vintf/ ./out/odm-vintf/
 ```
 
 ### Bootloader-Analyse

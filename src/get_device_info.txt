@@ -1,28 +1,58 @@
+# Auf dem Gerät mit "adb -d shell sh" ausführen.
+report_props() {
+    for key in "$@"; do
+        if value=$(getprop "$key"); then
+            printf '%s=%s\n' "$key" "${value:-<empty>}"
+        else
+            printf '%s=<error>\n' "$key"
+        fi
+    done
+}
+
 echo "=== DEVICE ==="
-getprop ro.product.model
-getprop ro.product.device
-getprop ro.product.board
-getprop ro.hardware
+report_props ro.product.model ro.product.device ro.product.board \
+    ro.hardware ro.board.platform ro.boot.product.hardware.sku
+
 echo "=== ANDROID ==="
-getprop ro.build.version.release
-getprop ro.build.version.sdk
-getprop ro.build.version.security_patch
-getprop ro.build.fingerprint
+report_props ro.build.version.release ro.build.version.sdk \
+    ro.build.version.security_patch ro.build.fingerprint
+
 echo "=== FIRMWARE ==="
-getprop ro.build.display.id
-getprop ro.bootloader
-getprop ro.boot.hardware
+report_props ro.build.version.emui ro.build.display.id ro.bootloader ro.boot.hardware
+
 echo "=== KERNEL ==="
-uname -a
+uname -rmv
 cat /proc/version
+
 echo "=== TREBLE ==="
-getprop ro.treble.enabled
-getprop ro.product.cpu.abi
-getprop ro.vndk.version
+report_props ro.treble.enabled ro.product.cpu.abi ro.product.cpu.abilist \
+    ro.vndk.version ro.vendor.build.version.sdk
+
+echo "=== A/B AND SYSTEM ==="
+report_props ro.build.ab_update ro.boot.slot_suffix ro.boot.dynamic_partitions \
+    ro.build.system_root_image
+
 echo "=== VERIFIED BOOT ==="
-getprop ro.boot.veritymode
-getprop ro.boot.verifiedbootstate
-getprop ro.boot.flash.locked
-getprop ro.boot.vbmeta.device_state
+report_props ro.boot.veritymode ro.boot.verifiedbootstate ro.boot.flash.locked \
+    ro.boot.vbmeta.device_state ro.boot.avb_version
+
 echo "=== PARTITIONS ==="
-ls -l /dev/block/by-name/
+if ! ls -l /dev/block/by-name/; then
+    ls -l /dev/block/bootdevice/by-name/ || echo "<unavailable>"
+fi
+
+echo "=== MOUNTS ==="
+while read -r source path fs options rest; do
+    case "$path" in
+        /|/system|/vendor|/odm|/product|/hw_product|/cust)
+            printf '%s %s %s %s\n' "$source" "$path" "$fs" "${options%%,*}"
+            ;;
+    esac
+done < /proc/mounts
+ls -ld /product
+
+echo "=== VINTF ==="
+for dir in /vendor/etc/vintf /odm/etc/vintf; do
+    echo "$dir"
+    ls -1 "$dir" || echo "<unavailable>"
+done
