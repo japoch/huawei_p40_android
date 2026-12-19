@@ -147,3 +147,9 @@ fastboot oem get-bootinfo
 ```
 
 Danach `fastboot reboot`.
+
+## Zwei Geräte unter Linux vergleichen
+
+Das [optionale Python-Werkzeug](tools/jny/README.md) erstellt lokale Berichte
+zu Firmware, Partitionen und Hardware-Schnittstellen. Zwei Berichte lassen
+sich auch ohne angeschlossenes Gerät vergleichen.
