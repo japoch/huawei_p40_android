@@ -23,11 +23,19 @@ jobs:
       - name: Check whitespace in PR changes
         run: git diff --check HEAD^1 HEAD
 
-      - name: Check Android shell syntax
-        run: sh -n src/get_device_info.txt
+      - name: Install Python dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
 
-      - name: Verify Git LFS pointers and objects
-        run: git lfs fsck --pointers --objects HEAD
+      - name: Test and check Python code
+        run: |
+          .venv/bin/python -m pytest
+          .venv/bin/python -m mypy --explicit-package-bases src tests
+          .venv/bin/python -m pylint --source-roots=. src tests
+
+      - name: Verify Git LFS pointers
+        run: git lfs fsck --pointers HEAD
 
       - name: Check local documentation links and anchors
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0

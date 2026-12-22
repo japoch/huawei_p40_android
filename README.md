@@ -11,11 +11,11 @@ Modell | JNY-LX1
 Prozessor | HiSilicon Kirin 810
 Firmware | EMUI 12
 Bootloader | Vermutlich gesperrt
-Ansatz | AOSP-Portierung mit eigener Geräteunterstützung
 
 ## Dokumentation
 
-- [Portierungsplan](docs/porting_plan.md) – Projektphasen von der Geräteanalyse bis zu den Hardwaretests.
-- [Gerätebericht und Bootloader-Status](docs/device_info.md) – ADB und Fastboot einrichten, Gerätedaten erfassen und den Bootloader-Status abfragen.
-- [GSI-Kompatibilität untersuchen](docs/gsi_compatibility.md) – A/B-Partitionierung, Mount-Konfiguration und Vendor-Schnittstellen prüfen.
-- [ADB-Zugriff über das LAN](docs/adb_connect.md) – Das per USB angeschlossene Telefon über einen zweiten Windows-PC abfragen.
+- [Portierungsplan](docs/porting_plan.md)
+- [Installation und ADB-/Fastboot-Einrichtung für USB und LAN](docs/setup.md)
+- [Gerätebericht und Bootloader-Status](docs/device_info.md)
+- [GSI-Kompatibilität untersuchen](docs/gsi_compatibility.md)
+- [Glossar](docs/glossary.md)

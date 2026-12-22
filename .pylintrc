@@ -1,0 +1,10 @@
+[DESIGN]
+max-attributes=15
+min-public-methods=1
+
+[FORMAT]
+indent-string='  '
+max-line-length=150
+
+[MESSAGES CONTROL]
+disable=no-member

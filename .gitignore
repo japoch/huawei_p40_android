@@ -1,3 +1,9 @@
+# Python
+__pycache__/
+
+# Data
 out/*
 !out/.gitkeep
+
+# Token
 .gh_token
