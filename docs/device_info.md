@@ -51,6 +51,32 @@ Ohne `--input` verwendet der Befehl den konfigurierten `output`-Pfad. Mit `--con
 
 Wenn VINTF-Daten vorliegen, schreibt `analyze` den Markdown-Bericht `out/device_report.vintf.md` neben den JSON-Bericht. Er führt deklarierte HALs, Schnittstellen und Instanzen, Hardwarebereiche, FCM-Level und Anforderungen der Kompatibilitätsmatrizen auf. Bei älteren Berichten dient das im JSON enthaltene Vendor-Manifest als Ersatz für den XML-Export.
 
+## Passende Hersteller-Firmware herunterladen
+
+`download-firmware` sucht im lokalen Katalog nach dem Modell, der Hardware-SKU und dem vollständigen Firmware-Build des gespeicherten Geräteberichts. Die Build-ID enthält beim P40 lite auch die Regionskennung. Huawei bietet die gerätebezogene Updatesuche über das Telefon und HiSuite an. [Huawei Support](https://consumer.huawei.com/en/support/update/)
+
+Für den CLI-Download `firmware_catalog.local.json` neben `device_report.ini` anlegen. Ein Eintrag enthält die geprüfte direkte HTTPS-URL und die SHA-256-Prüfsumme des passenden Pakets. Mit `md5` lässt sich zusätzlich eine MD5-Prüfsumme für Übertragungsfehler angeben. `sku` kann entfallen, wenn der Gerätebericht keine SKU ausweist.
+
+```json
+[
+  {
+    "model": "JNY-LX1",
+    "sku": "JNY-L21",
+    "build": "JNY-L21 12.0.0.289(C432E5R6P2)",
+    "url": "https://example.invalid/firmware.zip",
+    "filename": "JNY-LX1-12.0.0.289.zip",
+    "sha256": "SHA256_DES_PAKETS",
+    "md5": "OPTIONALER_MD5_WERT_DES_PAKETS"
+  }
+]
+```
+
+```sh
+python -m src.device_report download-firmware
+```
+
+Der Befehl speichert das Paket nach erfolgreicher Prüfung in `out/firmware/<sha256>/`. Mit `--input`, `--catalog` und `--output` lassen sich Gerätebericht, Katalog und Zielordner pro Aufruf wählen. `--timeout` legt das Netzwerk-Zeitlimit in Sekunden fest. Die Standardwerte stehen in [device_report.ini](../device_report.ini).
+
 ## Bootloader-Status mit Fastboot abfragen
 
 Am USB-Rechner ausführen. Die CLI startet das Telefon in den Bootloader und anschließend zurück zu Android. Die Neustarts unterbrechen die ADB-Verbindung.
