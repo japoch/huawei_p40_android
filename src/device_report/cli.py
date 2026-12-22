@@ -1,0 +1,86 @@
+"""Coordinate report collection and present the result in the terminal."""
+
+import json
+from pathlib import Path
+from tempfile import NamedTemporaryFile
+
+from rich.console import Console
+
+from .adb import adb_command, collect_report
+from .analysis import analyze_report
+from .commands import DeviceReportError
+from .config import parse_cli_args
+from .fastboot import FastbootOptions, collect_fastboot
+from .presentation import show_analysis, show_summary
+
+
+def _write_report(path, report):
+  path.parent.mkdir(parents=True, exist_ok=True)
+  # Write on the destination filesystem so the completed report can atomically replace the previous file.
+  file = NamedTemporaryFile(
+    mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False,
+  )
+  temporary_path = Path(file.name)
+  try:
+    with file:
+      json.dump(report, file, ensure_ascii=False, indent=2)
+      file.write("\n")
+    temporary_path.replace(path)
+  finally:
+    temporary_path.unlink(missing_ok=True)
+
+
+def _create_report(args) -> int:
+  console = Console()
+  fastboot = None
+  try:
+    report = collect_report(
+      adb=args.adb, host=args.host, port=args.port, serial=args.serial, timeout=args.timeout,
+    )
+    _write_report(args.output, report)
+    if args.fastboot:
+      console.out("Fastboot-Prüfung läuft. Das Telefon startet vorübergehend in den Bootloader.")
+      fastboot = collect_fastboot(
+        adb_command(args.adb, args.host, args.port),
+        report["serial"],
+        report["properties"].get("ro.product.manufacturer", ""),
+        FastbootOptions(args.fastboot_path, args.fastboot_serial, args.fastboot_timeout),
+        adb_timeout=args.timeout,
+      )
+      report["fastboot"] = fastboot
+      report["analysis"] = analyze_report(report)
+      _write_report(args.output, report)
+  except (DeviceReportError, OSError) as error:
+    Console(stderr=True).out(f"Fehler: {error}", style="bold red", highlight=False)
+    return 1
+
+  show_summary(console, report)
+  console.out(f"Bericht: {args.output}", highlight=False)
+  if fastboot is not None and (fastboot["bootloader_state"] == "unknown" or fastboot["android_reachable"] is not True):
+    for diagnostic in fastboot["diagnostics"]:
+      Console(stderr=True).out(f"Fastboot: {diagnostic}", style="bold red", highlight=False)
+    return 1
+  return 0
+
+
+def _analyze_report_file(path: Path) -> int:
+  try:
+    with path.open(encoding="utf-8-sig") as file:
+      report = json.load(file)
+    report["analysis"] = analyze_report(report)
+  except (OSError, ValueError) as error:
+    Console(stderr=True).out(f"Fehler beim Analysieren von {path}: {error}", style="bold red", highlight=False)
+    return 1
+
+  console = Console()
+  show_analysis(console, report)
+  console.out(f"Analysierter Bericht: {path}", highlight=False)
+  return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+  """Run the selected CLI subcommand and return its process exit code."""
+  args = parse_cli_args(argv)
+  if args.command == "analyze":
+    return _analyze_report_file(args.input)
+  return _create_report(args)

@@ -23,8 +23,13 @@ jobs:
       - name: Check whitespace in PR changes
         run: git diff --check HEAD^1 HEAD
 
-      - name: Check Android shell syntax
-        run: sh -n src/get_device_info.txt
+      - name: Test device report and Android shell syntax
+        shell: bash
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r requirements.txt
+          .venv/bin/python -c 'import sys; from src.device_report.adb import ADB_REPORT_SCRIPT; sys.stdout.buffer.write(ADB_REPORT_SCRIPT)' | sh -n
+          .venv/bin/python -m pytest
 
       - name: Verify Git LFS pointers and objects
         run: git lfs fsck --pointers --objects HEAD
