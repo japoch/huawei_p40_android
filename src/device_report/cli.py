@@ -12,36 +12,53 @@ from .commands import DeviceReportError
 from .config import parse_cli_args
 from .fastboot import FastbootOptions, collect_fastboot
 from .presentation import show_analysis, show_summary
+from .vintf import VINTF_SUMMARY_NAME, export_vintf
+from .vintf_analysis import build_vintf_report
 
 
-def _write_report(path, report):
+def _write_text(path: Path, contents: str) -> None:
   path.parent.mkdir(parents=True, exist_ok=True)
-  # Write on the destination filesystem so the completed report can atomically replace the previous file.
+  # Stage the file on the same filesystem for an atomic replacement.
   file = NamedTemporaryFile(
     mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False,
   )
   temporary_path = Path(file.name)
   try:
     with file:
-      json.dump(report, file, ensure_ascii=False, indent=2)
-      file.write("\n")
+      file.write(contents)
     temporary_path.replace(path)
   finally:
     temporary_path.unlink(missing_ok=True)
 
 
+def _write_report(path: Path, report: dict) -> None:
+  _write_text(path, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+
+
 def _create_report(args) -> int:
   console = Console()
   fastboot = None
+  vintf_path = None
+  vintf_error = None
   try:
     report = collect_report(
       adb=args.adb, host=args.host, port=args.port, serial=args.serial, timeout=args.timeout,
     )
+    adb = adb_command(args.adb, args.host, args.port)
+    try:
+      vintf_path = export_vintf(
+        [*adb, "-s", report["serial"]], report["details"].get("vintf_sources", []), args.output, args.timeout,
+      )
+    except (DeviceReportError, OSError) as error:
+      vintf_error = f"VINTF-Export fehlgeschlagen: {error}"
+      report["diagnostics"].append(vintf_error)
+    if vintf_path is not None:
+      report["vintf_export"] = vintf_path.relative_to(args.output.parent).as_posix()
     _write_report(args.output, report)
     if args.fastboot:
       console.out("Fastboot-Prüfung läuft. Das Telefon startet vorübergehend in den Bootloader.")
       fastboot = collect_fastboot(
-        adb_command(args.adb, args.host, args.port),
+        adb,
         report["serial"],
         report["properties"].get("ro.product.manufacturer", ""),
         FastbootOptions(args.fastboot_path, args.fastboot_serial, args.fastboot_timeout),
@@ -56,11 +73,16 @@ def _create_report(args) -> int:
 
   show_summary(console, report)
   console.out(f"Bericht: {args.output}", highlight=False)
+  if vintf_path is not None:
+    console.out(f"VINTF: {vintf_path}", highlight=False)
+    console.out(f"VINTF-TXT: {vintf_path / VINTF_SUMMARY_NAME}", highlight=False)
+  if vintf_error is not None:
+    Console(stderr=True).out(vintf_error, style="bold red", highlight=False)
   if fastboot is not None and (fastboot["bootloader_state"] == "unknown" or fastboot["android_reachable"] is not True):
     for diagnostic in fastboot["diagnostics"]:
       Console(stderr=True).out(f"Fastboot: {diagnostic}", style="bold red", highlight=False)
     return 1
-  return 0
+  return int(vintf_error is not None)
 
 
 def _analyze_report_file(path: Path) -> int:
@@ -68,12 +90,22 @@ def _analyze_report_file(path: Path) -> int:
     with path.open(encoding="utf-8-sig") as file:
       report = json.load(file)
     report["analysis"] = analyze_report(report)
+    vintf = build_vintf_report(path, report)
+    vintf_path = path.with_suffix(".vintf.md")
+    if vintf is not None:
+      _write_text(vintf_path, vintf.markdown)
   except (OSError, ValueError) as error:
     Console(stderr=True).out(f"Fehler beim Analysieren von {path}: {error}", style="bold red", highlight=False)
     return 1
 
   console = Console()
   show_analysis(console, report)
+  if vintf is not None:
+    console.out(
+      f"VINTF-Bericht: {vintf_path} (Manifeste {vintf.manifests}, Matrizen {vintf.matrices}, "
+      f"Hardwarebereiche {vintf.hardware_areas})",
+      highlight=False,
+    )
   console.out(f"Analysierter Bericht: {path}", highlight=False)
   return 0
 

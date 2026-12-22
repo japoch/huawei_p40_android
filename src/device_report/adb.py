@@ -2,6 +2,7 @@
 
 from .analysis import analyze
 from .commands import DeviceReportError, run_tool
+from .vintf import VINTF_SOURCES
 
 
 # Send a single batch to the Android shell, including over a remote ADB server.
@@ -48,6 +49,13 @@ for manifest in /vendor/etc/vintf/manifest.xml /vendor/manifest.xml; do
   if [ -r "$manifest" ]; then
     cat "$manifest"
     break
+  fi
+done
+
+echo "=== VINTF_SOURCES ==="
+for source in """ + " ".join(VINTF_SOURCES).encode("ascii") + rb"""; do
+  if [ -r "$source" ]; then
+    printf '%s\n' "$source"
   fi
 done
 

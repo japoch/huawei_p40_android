@@ -134,6 +134,68 @@ def _result(stdout: bytes = b"", stderr: bytes = b"", code: int = 0) -> subproce
   return subprocess.CompletedProcess([], code, stdout=stdout, stderr=stderr)
 
 
+@pytest.mark.parametrize("fail_system", [False, True])
+def test_report_exports_vintf_paths_to_a_local_snapshot(
+  tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], fail_system: bool,
+) -> None:
+  """The report links a complete VINTF snapshot or records a failed transfer."""
+  payload = REPORT.replace(
+    b"=== COMPLETE ===",
+    b"=== VINTF_SOURCES ===\r\n/vendor/etc/vintf\r\n/system/etc/vintf\r\n/unrelated/path\r\n=== COMPLETE ===",
+  )
+
+  def run_adb(command: list[str], **_options) -> subprocess.CompletedProcess[bytes]:
+    if command[-2:] == ["devices", "-l"]:
+      return _result(LISTING)
+    if command[-3:] == ["shell", "-T", "sh"]:
+      return _result(payload)
+    assert command[:-2] == ["adb", "-P", "5037", "-H", "pc1", "-s", "phone-1", "pull"]
+    source, destination = command[-2:]
+    partition = source.split("/")[1]
+    if fail_system and partition == "system":
+      return _result(stderr=b"permission denied", code=1)
+    local_path = Path(destination)
+    local_path.mkdir()
+    (local_path / "manifest.xml").write_bytes(f'<manifest partition="{partition}" />\n'.encode())
+    if partition == "vendor":
+      (local_path / "compatibility_matrix.xml").write_bytes(b"<compatibility-matrix />")
+      (local_path / "manifest").mkdir()
+      (local_path / "manifest/fragment.xml").write_bytes(b"<manifest />\r\n")
+      (local_path / "metadata.txt").write_text("extra metadata", encoding="utf-8")
+    return _result()
+
+  monkeypatch.setattr(subprocess, "run", run_adb)
+  output = tmp_path / "report.json"
+
+  assert device_report.main(["report", "--host", "pc1", "--output", str(output)]) == int(fail_system)
+
+  report = json.loads(output.read_text(encoding="utf-8"))
+  assert report["analysis"]["gsi"]["vintf_target_level"] == "4"
+  captured = capsys.readouterr()
+  if fail_system:
+    assert "vintf_export" not in report
+    assert "VINTF-Export fehlgeschlagen" in report["diagnostics"][-1]
+    assert "permission denied" in captured.err
+    assert not list((tmp_path / "report.json.vintf").iterdir())
+  else:
+    snapshot = tmp_path / report["vintf_export"]
+    assert (snapshot / "vendor/etc/vintf/manifest.xml").read_bytes() == b'<manifest partition="vendor" />\n'
+    assert (snapshot / "system/etc/vintf/manifest.xml").read_bytes() == b'<manifest partition="system" />\n'
+    assert f"VINTF: {snapshot}" in captured.out
+    assert f"VINTF-TXT: {snapshot / 'vintf.txt'}" in captured.out
+    separator = "=" * 40
+    entries = [
+      ("system/etc/vintf/manifest.xml", '<manifest partition="system" />'),
+      ("vendor/etc/vintf/compatibility_matrix.xml", "<compatibility-matrix />"),
+      ("vendor/etc/vintf/manifest/fragment.xml", "<manifest />"),
+      ("vendor/etc/vintf/manifest.xml", '<manifest partition="vendor" />'),
+    ]
+    assert (snapshot / "vintf.txt").read_text(encoding="utf-8") == "".join(
+      f"\n{separator}\nFILE: {snapshot.resolve() / path}\n{separator}\n{contents}\n"
+      for path, contents in entries
+    )
+
+
 def test_fastboot_status_uses_selected_serial_and_returns_to_adb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
   """The Fastboot query and reboot target the selected device, even with other devices present."""
   run = Mock(side_effect=[

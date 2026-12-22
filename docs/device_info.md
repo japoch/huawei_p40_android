@@ -17,6 +17,8 @@ Die CLI speichert den Bericht standardmäßig unter `out/device_report.json`. Mi
 - `properties` und `details` enthalten die abgefragten Android-Eigenschaften und Geräteinformationen. `diagnostics` enthält Meldungen zu einzelnen Abfragen.
 - `analysis.bootloader_state` enthält den von Android gemeldeten Sperrstatus. `unknown` steht für einen unbekannten Zustand, `conflicting` für widersprüchliche Angaben. Die [GSI-Vorprüfung](gsi_compatibility.md) ergänzt Hinweise zur Image-Auswahl.
 
+`report` kopiert lesbare VINTF-Manifeste, Fragmente und Kompatibilitätsmatrizen in einen neuen Ordner unter `out/device_report.json.vintf/`. Darin fasst `vintf.txt` alle exportierten XML-Dateien zusammen. Jeder Block beginnt mit einem Trenner und dem vollständigen lokalen Dateipfad. Der JSON-Bericht enthält den relativen Exportpfad unter `vintf_export`. Bei einem Übertragungsfehler bleibt der Gerätebericht verfügbar und enthält den Fehler unter `diagnostics`.
+
 Alle Optionen für die Erfassung zeigt `python -m src.device_report report --help`.
 
 ### Standardwerte konfigurieren
@@ -46,6 +48,8 @@ python -m src.device_report analyze --input out/device_report.json
 ```
 
 Ohne `--input` verwendet der Befehl den konfigurierten `output`-Pfad. Mit `--config` lässt sich dafür eine eigene INI-Datei angeben.
+
+Wenn VINTF-Daten vorliegen, schreibt `analyze` den Markdown-Bericht `out/device_report.vintf.md` neben den JSON-Bericht. Er führt deklarierte HALs, Schnittstellen und Instanzen, Hardwarebereiche, FCM-Level und Anforderungen der Kompatibilitätsmatrizen auf. Bei älteren Berichten dient das im JSON enthaltene Vendor-Manifest als Ersatz für den XML-Export.
 
 ## Bootloader-Status mit Fastboot abfragen
 
