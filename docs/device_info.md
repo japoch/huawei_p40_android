@@ -49,6 +49,8 @@ python -m src.device_report analyze --input out/device_report.json
 
 Ohne `--input` verwendet der Befehl den konfigurierten `output`-Pfad. Mit `--config` lässt sich dafür eine eigene INI-Datei angeben.
 
+Wenn VINTF-Daten vorliegen, schreibt `analyze` den Markdown-Bericht `out/device_report.vintf.md` neben den JSON-Bericht. Er führt deklarierte HALs, Schnittstellen und Instanzen, Hardwarebereiche, FCM-Level und Anforderungen der Kompatibilitätsmatrizen auf. Bei älteren Berichten dient das im JSON enthaltene Vendor-Manifest als Ersatz für den XML-Export.
+
 ## Bootloader-Status mit Fastboot abfragen
 
 Am USB-Rechner ausführen. Die CLI startet das Telefon in den Bootloader und anschließend zurück zu Android. Die Neustarts unterbrechen die ADB-Verbindung.

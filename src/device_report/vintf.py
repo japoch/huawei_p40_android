@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 from .commands import DeviceReportError, run_tool
 
@@ -27,6 +28,16 @@ def vintf_xml_files(directory: Path) -> list[Path]:
     file for file in directory.rglob("*")
     if file.suffix.lower() == ".xml" and not file.is_symlink() and file.is_file()
   )
+
+
+def parse_vintf_xml(document: str) -> ElementTree.Element:
+  """Read a VINTF XML document with entity declarations excluded."""
+  if "<!DOCTYPE" in document:
+    raise ValueError("VINTF-XML mit DOCTYPE wird übersprungen.")
+  root = ElementTree.fromstring(document)
+  if root.tag not in ("manifest", "compatibility-matrix"):
+    raise ValueError(f"Unbekannter VINTF-Dokumenttyp: {root.tag}.")
+  return root
 
 
 def write_vintf_summary(directory: Path, *, published_root: Path | None = None) -> Path:

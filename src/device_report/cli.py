@@ -13,22 +13,26 @@ from .config import parse_cli_args
 from .fastboot import FastbootOptions, collect_fastboot
 from .presentation import show_analysis, show_summary
 from .vintf import VINTF_SUMMARY_NAME, export_vintf
+from .vintf_analysis import build_vintf_report
 
 
-def _write_report(path, report):
+def _write_text(path: Path, contents: str) -> None:
   path.parent.mkdir(parents=True, exist_ok=True)
-  # Write on the destination filesystem so the completed report can atomically replace the previous file.
+  # Stage the file on the same filesystem for an atomic replacement.
   file = NamedTemporaryFile(
     mode="w", encoding="utf-8", newline="\n", dir=path.parent, delete=False,
   )
   temporary_path = Path(file.name)
   try:
     with file:
-      json.dump(report, file, ensure_ascii=False, indent=2)
-      file.write("\n")
+      file.write(contents)
     temporary_path.replace(path)
   finally:
     temporary_path.unlink(missing_ok=True)
+
+
+def _write_report(path: Path, report: dict) -> None:
+  _write_text(path, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
 
 
 def _create_report(args) -> int:
@@ -86,12 +90,22 @@ def _analyze_report_file(path: Path) -> int:
     with path.open(encoding="utf-8-sig") as file:
       report = json.load(file)
     report["analysis"] = analyze_report(report)
+    vintf = build_vintf_report(path, report)
+    vintf_path = path.with_suffix(".vintf.md")
+    if vintf is not None:
+      _write_text(vintf_path, vintf.markdown)
   except (OSError, ValueError) as error:
     Console(stderr=True).out(f"Fehler beim Analysieren von {path}: {error}", style="bold red", highlight=False)
     return 1
 
   console = Console()
   show_analysis(console, report)
+  if vintf is not None:
+    console.out(
+      f"VINTF-Bericht: {vintf_path} (Manifeste {vintf.manifests}, Matrizen {vintf.matrices}, "
+      f"Hardwarebereiche {vintf.hardware_areas})",
+      highlight=False,
+    )
   console.out(f"Analysierter Bericht: {path}", highlight=False)
   return 0
 

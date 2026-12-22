@@ -2,6 +2,8 @@
 
 from xml.etree import ElementTree
 
+from .vintf import parse_vintf_xml
+
 
 GSI_ARCHITECTURES = {
   "arm64-v8a": "arm64",
@@ -14,11 +16,11 @@ BOOTLOADER_UNLOCKED = {"locked": False, "relocked": False, "unlocked": True}
 
 def _vintf_target_level(lines: list[str]) -> str | None:
   document = "\n".join(lines)
-  if not document or "<!DOCTYPE" in document:
+  if not document:
     return None
   try:
-    manifest = ElementTree.fromstring(document)
-  except ElementTree.ParseError:
+    manifest = parse_vintf_xml(document)
+  except (ElementTree.ParseError, ValueError):
     return None
   return manifest.get("target-level") if manifest.tag == "manifest" else None
 
