@@ -1,5 +1,7 @@
 # Android Portierungsprojekt
 
+[![PR checks](https://github.com/japoch/huawei_p40_android/actions/workflows/pr-checks.yml/badge.svg?event=pull_request)](https://github.com/japoch/huawei_p40_android/actions/workflows/pr-checks.yml)
+
 Ziel des Projekts ist es, ein aktuelles Android auf Basis von AOSP für das Huawei P40 lite zu bauen und auf dem Gerät zu installieren.
 
 Eigenschaft | Wert

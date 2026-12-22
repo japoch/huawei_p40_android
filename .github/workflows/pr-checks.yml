@@ -1,0 +1,36 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the proposed merge
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 2
+          lfs: true
+          persist-credentials: false
+
+      - name: Check whitespace in PR changes
+        run: git diff --check HEAD^1 HEAD
+
+      - name: Check Android shell syntax
+        run: sh -n src/get_device_info.txt
+
+      - name: Verify Git LFS pointers and objects
+        run: git lfs fsck --pointers --objects HEAD
+
+      - name: Check local documentation links and anchors
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --include-fragments --no-progress README.md 'docs/**/*.md'
+          token: ''
