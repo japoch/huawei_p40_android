@@ -1,6 +1,7 @@
 """Verify device selection, report generation, and incomplete ADB responses."""
 
 import json
+import shutil
 import subprocess
 from pathlib import Path
 from unittest.mock import Mock
@@ -23,6 +24,15 @@ REPORT = (
   b"=== VENDOR_LINKER ===\r\n/linkerconfig/ld.config.txt\tnamespace.default.isolated = true\r\n"
   b"=== COMPLETE ===\r\n"
 )
+
+
+def test_embedded_adb_script_has_valid_shell_syntax() -> None:
+  """Validate the script sent to Android with a POSIX shell when available."""
+  shell = shutil.which("sh")
+  if shell is None:
+    pytest.skip("A POSIX shell is needed to check the embedded ADB script.")
+  result = subprocess.run([shell, "-n"], input=device_report.ADB_REPORT_SCRIPT, capture_output=True, check=False)
+  assert result.returncode == 0, result.stderr.decode("utf-8", errors="replace")
 
 
 def test_cli_writes_report_for_phone_when_emulator_is_offline(
