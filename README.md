@@ -16,6 +16,6 @@ Bootloader | Vermutlich gesperrt
 
 - [Portierungsplan](docs/porting_plan.md)
 - [Installation und ADB-/Fastboot-Einrichtung für USB und LAN](docs/setup.md)
-- [Gerätebericht und Bootloader-Status](docs/device_info.md)
+- [Gerätebericht, Firmware-Download und Bootloader-Status](docs/device_info.md)
 - [GSI-Kompatibilität untersuchen](docs/gsi_compatibility.md)
 - [Glossar](docs/glossary.md)
