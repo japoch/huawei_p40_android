@@ -1,56 +1,63 @@
 # Gerätebericht und Bootloader-Status
 
-## ADB und Fastboot einrichten
+## Gerätebericht automatisch erstellen
 
-- Unter Windows mit Scoop installieren.
+Nach der [Installation und Einrichtung](setup.md) den passenden Befehl im Stammverzeichnis des Repositorys ausführen.
 
-  ```powershell
-  scoop install adb
-  ```
+| ADB-Verbindung | Befehl |
+| --- | --- |
+| Aus der Konfiguration | `python -m src.device_report report` |
+| Telefon per USB am eigenen Rechner | `python -m src.device_report report --local` |
+| ADB-Server auf einem anderen Rechner | `python -m src.device_report report --host 192.168.178.20 --port 5037` |
 
-- Unter Debian oder Ubuntu mit APT installieren.
+Bei mehreren erreichbaren Geräten mit `--serial` die Seriennummer aus `adb devices -l` angeben.
 
-  ```bash
-  sudo apt update
-  sudo apt install adb fastboot
-  ```
+Die CLI speichert den Bericht standardmäßig unter `out/device_report.json`. Mit `--output` einen anderen Pfad wählen. Eine erfolgreiche Abfrage ersetzt den vorhandenen Bericht am gewählten Pfad.
 
-- Am Huawei USB-Debugging aktivieren, das Telefon per USB anschließen und die Debugging-Abfrage bestätigen.
-- Mit `adb devices` prüfen, ob das Telefon mit dem Status `device` angezeigt wird. Für eine Verbindung von einem zweiten Windows-PC siehe [ADB-Zugriff über das LAN](adb_connect.md).
+- `properties` und `details` enthalten die abgefragten Android-Eigenschaften und Geräteinformationen. `diagnostics` enthält Meldungen zu einzelnen Abfragen.
+- `analysis.bootloader_state` enthält den von Android gemeldeten Sperrstatus. `unknown` steht für einen unbekannten Zustand, `conflicting` für widersprüchliche Angaben. Die [GSI-Vorprüfung](gsi_compatibility.md) ergänzt Hinweise zur Image-Auswahl.
 
-## Gerätebericht erstellen
+Alle Optionen für die Erfassung zeigt `python -m src.device_report report --help`.
 
-Die folgenden Befehle im Stammverzeichnis des Repositorys ausführen. Das [Geräteskript](../src/get_device_info.txt) erfasst unter anderem Firmware, Kernel, Treble, Verified Boot und Partitionen.
+### Standardwerte konfigurieren
 
-- Unter Windows wird der Bericht als `out/device_info.txt` gespeichert.
+Die CLI liest ihre Standardwerte aus [device_report.ini](../device_report.ini). Ein leeres `host` verwendet den lokalen ADB-Server. Ein leeres `serial` aktiviert die automatische Geräteauswahl. Mit `--local` lässt sich ein voreingestellter LAN-Host für einen Aufruf überschreiben.
 
-  ```powershell
-  Get-Content ./src/get_device_info.txt -Raw | adb -d shell > ./out/device_info.txt
-  ```
+Mit `--config` lassen sich einzelne Werte für einen Aufruf überschreiben. Beispielsweise kann eine lokale `pc1.ini` den ADB-Server festlegen.
 
-- Unter Linux wird der Bericht als `out/device_info.log` gespeichert.
-
-  ```bash
-  cat ./src/get_device_info.txt | adb -d shell > ./out/device_info.log
-  ```
-
-- Falls `/dev/block/by-name/` fehlt, den alternativen Pfad mit `adb -d shell ls -l /dev/block/bootdevice/by-name/` prüfen.
-
-Für eine direkte Momentaufnahme ohne das Geräteskript genügt dieser Befehl.
+```ini
+[device_report]
+host = 192.168.178.20
+port = 5038
+```
 
 ```sh
-adb -d shell 'getprop; uname -a; ls -l /dev/block/by-name/; cat /proc/partitions' > ./out/device_info.txt
+python -m src.device_report report --config pc1.ini
 ```
+
+Explizite Optionen wie `--port 5037` haben Vorrang vor beiden Dateien. Relative Pfade beziehen sich auf das aktuelle Arbeitsverzeichnis.
+
+## Gespeicherten Gerätebericht analysieren
+
+`analyze` wertet den gespeicherten Bericht offline aus. Die Terminalausgabe zeigt Gerät und Software, Bootloader und Verified Boot, die GSI-Vorprüfung sowie das Partitionslayout. Hinweise heben fehlende Angaben, widersprüchliche Sperrzustände und Abfragemeldungen hervor.
+
+```sh
+python -m src.device_report analyze --input out/device_report.json
+```
+
+Ohne `--input` verwendet der Befehl den konfigurierten `output`-Pfad. Mit `--config` lässt sich dafür eine eigene INI-Datei angeben.
 
 ## Bootloader-Status mit Fastboot abfragen
 
-Das Telefon in den Bootloader-Modus neu starten, die Fastboot-Verbindung prüfen und die verfügbaren Informationen abfragen.
+Am USB-Rechner ausführen. Die CLI startet das Telefon in den Bootloader und anschließend zurück zu Android. Die Neustarts unterbrechen die ADB-Verbindung.
 
-```sh
-adb -d reboot bootloader
-fastboot devices
-fastboot getvar all
-fastboot oem get-bootinfo
+```powershell
+python -m src.device_report report --local --fastboot
 ```
 
-Mit `fastboot reboot` zu Android zurückkehren.
+- `--fastboot-serial` angeben, falls die Fastboot-Seriennummer von der ADB-Seriennummer abweicht.
+- `--fastboot-timeout` begrenzt das Warten auf Fastboot und auf die Rückkehr zu ADB sowie die Fastboot-Befehle. Der Standardwert beträgt 90 Sekunden je Schritt. `--fastboot-path` wählt bei Bedarf eine andere Fastboot-Installation.
+- Die CLI speichert den ADB-Bericht vor dem ersten Neustart. Das Feld `fastboot` ergänzt Sperrstatus, Abfragequelle, Rückkehr zu ADB und etwaige Fehler.
+- Die CLI fragt zuerst `getvar unlocked` ab. Bei Huawei-Geräten verwendet sie bei Bedarf zusätzlich `oem get-bootinfo`. Ein fehlender Status oder eine unbestätigte Rückkehr zu ADB ergibt Exitcode 1.
+
+Falls das Telefon im Bootloader bleibt, mit `fastboot devices` die Seriennummer prüfen und mit `fastboot -s SERIENNUMMER reboot` Android starten.

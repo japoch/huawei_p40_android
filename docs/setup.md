@@ -1,21 +1,50 @@
-# Android-Telefon über ADB verbinden
+# Installation und ADB-/Fastboot-Einrichtung
 
-**Motivation:** Ein direkter Anschluß des Android-Telefons an PC 2 über USB ist nicht möglich. Darum wird das Telefon an PC 1 angeschlossen. PC 2 sendet seine Abfragen über das private LAN an den ADB-Server auf PC 1.
+## Python-Abhängigkeiten installieren
+
+Mit Python 3.11 oder neuer im Stammverzeichnis des Repositorys ausführen.
+
+```sh
+python -m pip install -r requirements.txt
+```
+
+## ADB und Fastboot installieren
+
+### Windows
+
+Mit Scoop installieren.
+
+```powershell
+scoop install adb
+```
+
+### Debian und Ubuntu
+
+Mit APT installieren.
+
+```bash
+sudo apt update
+sudo apt install adb fastboot
+```
+
+## Telefon per USB verbinden
+
+- Am Huawei in den Entwickleroptionen USB-Debugging aktivieren, das Telefon per USB anschließen und die Debugging-Abfrage bestätigen.
+- Mit `adb devices` prüfen, ob das Telefon mit dem Status `device` angezeigt wird.
+
+Anschließend lässt sich der [Gerätebericht erstellen](device_info.md#gerätebericht-automatisch-erstellen).
+
+## ADB-Zugriff über das LAN
 
 ![PC 2 verbindet sich über TCP-Port 5037 mit dem ADB-Server auf PC 1. Das Android-Telefon ist per USB an PC 1 angeschlossen.](adb_connect.drawio.png)
 
-## Vorbereitung
+### Vorbereitung
 
-- Beide Windows-11-Rechner befinden sich im selben LAN.
-- Auf beiden Rechnern dieselbe Version der von ADB installieren, z.B. über `scoop install adb`.
+- Beide Windows-11-Rechner mit demselben privaten LAN verbinden.
+- Auf beiden Rechnern dieselbe [ADB-Version installieren](#windows).
+- Das Telefon [per USB an PC 1 anschließen](#telefon-per-usb-verbinden).
 
-## Telefon an PC 1 anschließen
-
-- Am Telefon in den Entwickleroptionen **USB-Debugging** einschalten.
-- Telefon per USB an PC 1 anschließen und die Debugging-Abfrage bestätigen.
-- Auf PC 1 mit `adb devices -l` prüfen, ob das Telefon als `device` angezeigt wird.
-
-## ADB-Server auf PC 1 im LAN bereitstellen
+### ADB-Server auf PC 1 im LAN bereitstellen
 
 - Den lokalen ADB-Server beenden und den LAN-fähigen Server starten.
 
@@ -26,9 +55,9 @@
 
 - `-a` lässt den Server auf allen Netzwerkschnittstellen lauschen, sodass PC 2 ihn über das LAN erreicht.
 - `-P 5037` legt den TCP-Port des ADB-Servers auf PC 1 fest. `5037` ist der Standardport und kann beim Start weggelassen werden.
-- `nodaemon server` startet den Server im Vordergrund. **Strg+C** beendet ihn.
+- `nodaemon server` startet den Server im Vordergrund.
 
-## Telefon von PC 2 abfragen
+### Telefon von PC 2 abfragen
 
 - In PowerShell mit `-H` die Adresse von PC 1 und mit `-P` dessen ADB-Port angeben. Die Seriennummer des Telefons mit Status `device` eingeben, um das Modell abzufragen.
 
@@ -37,16 +66,16 @@
   adb -H $pc1 -P 5037 devices -l
   $serial = Read-Host 'Seriennummer aus der Geräteliste'
   adb -H $pc1 -P 5037 -s $serial shell getprop ro.product.model
-  # oder bei nur einem USB Gerät und default Port
+  # Alternativ bei genau einem USB-Gerät und Standardport
   adb -H $pc1 -d shell getprop ro.product.model
   ```
 
-## Zugriff beenden
+### Zugriff beenden
 
 - Auf PC 1 den ADB-Server mit **Strg+C** beenden.
 - Falls die optionale Firewall-Regel angelegt wurde, diese auf PC 1 in PowerShell **als Administrator** mit `Remove-NetFirewallRule -Name 'ADB-LAN-PC2'` entfernen.
 
-## Fehlersuche beim Verbindungsaufbau
+### Fehlersuche beim Verbindungsaufbau
 
 - Auf PC 2 mit `Test-NetConnection $pc1 -Port 5037` prüfen, ob der ADB-Server erreichbar ist.
 - Schlägt der Test fehl, prüfen, ob der ADB-Server auf PC 1 noch läuft und das Netzwerkprofil dort auf **Privat** steht.

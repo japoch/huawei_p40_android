@@ -2,8 +2,8 @@
 
 ## Phase 1 – Firmware und Hardware analysieren
 
-- Mit dem [Gerätebericht](device_info.md) Firmware-Buildnummer, Kernel-Version, Android-Treble-Unterstützung, Verified Boot (AVB) und Bootloader-Status erfassen.
-- Bei der [GSI-Analyse](gsi_compatibility.md) die Partitionierung und die Vendor-Konfiguration untersuchen.
+- Den [Gerätebericht erstellen](device_info.md#gerätebericht-automatisch-erstellen) und Firmware-Buildnummer, Kernel-Version, Verified Boot (AVB) und Bootloader-Status prüfen.
+- Die [GSI-Vorprüfung](gsi_compatibility.md) auswerten.
 
 ## Phase 2 – Bootloader entsperren
 
