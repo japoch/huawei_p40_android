@@ -7,10 +7,11 @@ from pathlib import Path
 
 
 DEFAULT_CONFIG = Path(__file__).resolve().parents[2] / "device_report.ini"
-CONFIG_KEYS = {
+REPORT_CONFIG_KEYS = {
   "adb", "host", "port", "serial", "timeout", "output",
   "fastboot_path", "fastboot_serial", "fastboot_timeout",
 }
+FIRMWARE_CONFIG_KEYS = {"firmware_catalog", "firmware_output", "firmware_timeout"}
 
 
 def _read_cli_config(path: Path) -> dict[str, str]:
@@ -21,7 +22,7 @@ def _read_cli_config(path: Path) -> dict[str, str]:
   if "device_report" not in config:
     raise ValueError(f"{path}: Abschnitt [device_report] fehlt.")
   values = dict(config["device_report"])
-  if unknown := values.keys() - CONFIG_KEYS:
+  if unknown := values.keys() - REPORT_CONFIG_KEYS - FIRMWARE_CONFIG_KEYS:
     raise ValueError(f"{path}: Unbekannte Einstellung: {', '.join(sorted(unknown))}.")
   return values
 
@@ -52,7 +53,7 @@ def _load_defaults(parser: argparse.ArgumentParser, config_path: Path | None) ->
 
 
 def _report_options(parser: argparse.ArgumentParser, values: dict) -> argparse.Namespace:
-  if missing := CONFIG_KEYS - values.keys():
+  if missing := REPORT_CONFIG_KEYS - values.keys():
     parser.error(f"Fehlende CLI-Einstellungen: {', '.join(sorted(missing))}.")
   if not all(values[key] for key in ("adb", "output", "fastboot_path")):
     parser.error("Die Einstellungen adb, output und fastboot_path benötigen einen Wert.")
@@ -74,6 +75,20 @@ def _report_options(parser: argparse.ArgumentParser, values: dict) -> argparse.N
   return args
 
 
+def _firmware_options(parser: argparse.ArgumentParser, values: dict, input_path: Path) -> argparse.Namespace:
+  if not (catalog := values.get("firmware_catalog")) or not (output := values.get("firmware_output")):
+    parser.error("Firmware-Katalog und Zielordner über die Konfiguration oder --catalog und --output angeben.")
+  try:
+    timeout = int(values.get("firmware_timeout", ""))
+  except ValueError:
+    parser.error("Das Firmware-Zeitlimit muss eine ganze Zahl sein.")
+  if timeout < 1:
+    parser.error("Das Firmware-Zeitlimit muss mindestens eine Sekunde betragen.")
+  return argparse.Namespace(
+    command="download-firmware", input=input_path, catalog=Path(catalog), output=Path(output), timeout=timeout,
+  )
+
+
 def parse_cli_args(argv: list[str] | None) -> argparse.Namespace:
   """Parse a subcommand and resolve its explicit options and configuration defaults."""
   arguments = list(sys.argv[1:] if argv is None else argv)
@@ -85,9 +100,16 @@ def parse_cli_args(argv: list[str] | None) -> argparse.Namespace:
   commands = parser.add_subparsers(dest="command", required=True)
   report = commands.add_parser("report", help="Gerätebericht über ADB erstellen", argument_default=argparse.SUPPRESS)
   offline = commands.add_parser("analyze", help="Gespeicherten Gerätebericht auswerten", argument_default=argparse.SUPPRESS)
+  firmware = commands.add_parser(
+    "download-firmware", help="Passende Hersteller-Firmware herunterladen", argument_default=argparse.SUPPRESS,
+  )
   _add_report_arguments(report)
-  offline.add_argument("--input", type=Path, help="JSON-Bericht (Standard: Ausgabepfad aus der Konfiguration)")
-  for command in (report, offline):
+  firmware.add_argument("--catalog", dest="firmware_catalog", type=Path, help="JSON-Katalog mit Firmware-Paketen")
+  firmware.add_argument("--output", dest="firmware_output", type=Path, help="Zielordner für Firmware-Pakete")
+  firmware.add_argument("--timeout", dest="firmware_timeout", type=int, help="Netzwerk-Zeitlimit in Sekunden")
+  for command in (offline, firmware):
+    command.add_argument("--input", type=Path, help="JSON-Bericht (Standard: Ausgabepfad aus der Konfiguration)")
+  for command in (report, offline, firmware):
     command.add_argument("--config", type=Path, help="INI-Datei mit abweichenden Werten zu device_report.ini")
 
   options = vars(parser.parse_args(arguments))
@@ -95,9 +117,10 @@ def parse_cli_args(argv: list[str] | None) -> argparse.Namespace:
   if options["command"] == "report":
     return _report_options(report, _load_defaults(report, config_path) | options)
 
-  input_path = options.get("input")
-  if input_path is None:
-    if not (default_input := _load_defaults(offline, config_path).get("output")):
-      offline.error("Die Einstellung output oder --input benötigt einen Pfad zum Gerätebericht.")
-    input_path = Path(default_input)
-  return argparse.Namespace(command="analyze", input=input_path)
+  command = commands.choices[options["command"]]
+  defaults = _load_defaults(command, config_path) if command is firmware or "input" not in options else {}
+  if not (input_path := options.get("input") or defaults.get("output")):
+    command.error("Die Einstellung output oder --input benötigt einen Pfad zum Gerätebericht.")
+  if command is firmware:
+    return _firmware_options(firmware, defaults | options, Path(input_path))
+  return argparse.Namespace(command="analyze", input=Path(input_path))

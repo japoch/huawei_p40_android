@@ -1,6 +1,8 @@
 """Coordinate report collection and present the result in the terminal."""
 
 import json
+from argparse import Namespace
+from http.client import HTTPException
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
@@ -11,6 +13,7 @@ from .analysis import analyze_report
 from .commands import DeviceReportError
 from .config import parse_cli_args
 from .fastboot import FastbootOptions, collect_fastboot
+from .firmware import download_firmware
 from .presentation import show_analysis, show_summary
 from .vintf import VINTF_SUMMARY_NAME, export_vintf
 from .vintf_analysis import build_vintf_report
@@ -33,6 +36,13 @@ def _write_text(path: Path, contents: str) -> None:
 
 def _write_report(path: Path, report: dict) -> None:
   _write_text(path, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+
+
+def _read_report(path: Path) -> dict:
+  report = json.loads(path.read_text(encoding="utf-8-sig"))
+  if not isinstance(report, dict):
+    raise ValueError("Der Gerätebericht muss ein JSON-Objekt sein.")
+  return report
 
 
 def _create_report(args) -> int:
@@ -87,8 +97,7 @@ def _create_report(args) -> int:
 
 def _analyze_report_file(path: Path) -> int:
   try:
-    with path.open(encoding="utf-8-sig") as file:
-      report = json.load(file)
+    report = _read_report(path)
     report["analysis"] = analyze_report(report)
     vintf = build_vintf_report(path, report)
     vintf_path = path.with_suffix(".vintf.md")
@@ -110,9 +119,24 @@ def _analyze_report_file(path: Path) -> int:
   return 0
 
 
+def _download_firmware(args: Namespace) -> int:
+  console = Console()
+  try:
+    report = _read_report(args.input)
+    with console.status("Firmware wird ausgewählt und heruntergeladen …"):
+      path = download_firmware(report, args.catalog, args.output, timeout=args.timeout)
+  except (OSError, HTTPException, ValueError) as error:
+    Console(stderr=True).out(f"Firmware-Download fehlgeschlagen: {error}", style="bold red", highlight=False)
+    return 1
+  console.out(f"Firmware: {path}", highlight=False)
+  return 0
+
+
 def main(argv: list[str] | None = None) -> int:
   """Run the selected CLI subcommand and return its process exit code."""
   args = parse_cli_args(argv)
   if args.command == "analyze":
     return _analyze_report_file(args.input)
+  if args.command == "download-firmware":
+    return _download_firmware(args)
   return _create_report(args)
