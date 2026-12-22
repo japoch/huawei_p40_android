@@ -16,7 +16,7 @@ Die CLI leitet die GSI-Architektur aus der primären Geräte-ABI ab. Wenn die pr
 
 - `version_policy` bewertet die Linker-Einstellung `namespace.default.isolated` im Vendor-Abschnitt. `cross_version_possible` weist auf Unterstützung für neuere Android-Versionen hin. `same_android_only` beschränkt die Auswahl nach diesem Kriterium auf dieselbe Android-Version. Fehlende oder widersprüchliche Angaben ergeben `unknown`.
 - `a_b_updates`, `active_slot`, `virtual_a_b`, `dynamic_partitions` und `system_as_root` beschreiben das gemeldete Partitionslayout. Die Mounts und Dateisystemgrößen stehen unter `details.mounts` und `details.filesystems`.
-- `vintf_target_level` stammt aus dem Vendor-Manifest. Das Manifest sowie die Verzeichnisliste stehen, soweit lesbar, unter `details.vintf_manifest` und `details.vintf`.
+- `vintf_target_level` stammt aus dem Vendor-Manifest. Für die weitere Analyse stehen die [VINTF-Dateien lokal zur Verfügung](device_info.md#gerätebericht-automatisch-erstellen).
 - `bootloader_unlocked` beschreibt den gemeldeten Entsperrstatus. Ein verfügbarer [Fastboot-Befund](device_info.md#bootloader-status-mit-fastboot-abfragen) hat bei diesem Feld Vorrang.
 
 Die Angaben helfen bei der Vorauswahl. Ob ein bestimmtes Image auf dem Gerät läuft, hängt auch von dessen Vendor-Anforderungen und Partitionslayout ab. [AOSP-Dokumentation zu GSIs](https://source.android.com/docs/core/tests/vts/gsi)

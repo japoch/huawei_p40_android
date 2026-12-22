@@ -17,6 +17,8 @@ Die CLI speichert den Bericht standardmäßig unter `out/device_report.json`. Mi
 - `properties` und `details` enthalten die abgefragten Android-Eigenschaften und Geräteinformationen. `diagnostics` enthält Meldungen zu einzelnen Abfragen.
 - `analysis.bootloader_state` enthält den von Android gemeldeten Sperrstatus. `unknown` steht für einen unbekannten Zustand, `conflicting` für widersprüchliche Angaben. Die [GSI-Vorprüfung](gsi_compatibility.md) ergänzt Hinweise zur Image-Auswahl.
 
+`report` kopiert lesbare VINTF-Manifeste, Fragmente und Kompatibilitätsmatrizen in einen neuen Ordner unter `out/device_report.json.vintf/`. Darin fasst `vintf.txt` alle exportierten XML-Dateien zusammen. Jeder Block beginnt mit einem Trenner und dem vollständigen lokalen Dateipfad. Der JSON-Bericht enthält den relativen Exportpfad unter `vintf_export`. Bei einem Übertragungsfehler bleibt der Gerätebericht verfügbar und enthält den Fehler unter `diagnostics`.
+
 Alle Optionen für die Erfassung zeigt `python -m src.device_report report --help`.
 
 ### Standardwerte konfigurieren
